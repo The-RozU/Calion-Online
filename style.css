@@ -134,3 +134,4 @@ summary{cursor:pointer;color:var(--gold);padding:10px}
 .paging{display:flex;align-items:center;justify-content:space-evenly}
 h2{overflow-wrap:anywhere}
 @media(max-width:400px){footer .text{font-size:13px;letter-spacing:0}}
+.bot{display:inline-block;font: bold 10px system-ui;letter-spacing:1px;color:#a8e3d3;border:1px solid #55887b;border-radius:4px;padding:2px 5px;background:#102e27;vertical-align:middle}

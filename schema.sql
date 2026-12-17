@@ -177,3 +177,95 @@ begin
 end $$;
 revoke all on function public.calion_arena(text) from public,anon;
 grant execute on function public.calion_arena(text) to authenticated;
+
+create table public.calion_bot_roster(
+ name text primary key, portrait smallint not null, initial_xp int not null,
+ pace int not null, style text not null, started timestamptz not null default now()
+);
+create table public.calion_bot_duels(
+ challenger uuid references public.calion_online_heroes(owner_id) on delete cascade,
+ rival_name text references public.calion_bot_roster(name),
+ fought date not null default (now() at time zone 'Europe/Warsaw')::date,
+ happened timestamptz not null default now(), outcome smallint not null,
+ primary key(challenger,rival_name,fought)
+);
+alter table public.calion_bot_roster enable row level security;
+alter table public.calion_bot_duels enable row level security;
+revoke all on public.calion_bot_roster,public.calion_bot_duels from public,anon,authenticated;
+insert into public.calion_bot_roster(name,portrait,initial_xp,pace,style) values
+ ('Tobin Kret [BOT]',0,48,180,'guard'),
+ ('Mira Iskra [BOT]',1,148,125,'swift'),
+ ('Borin Kruk [BOT]',2,305,155,'guard'),
+ ('Nera Zmierzch [BOT]',3,515,115,'magic'),
+ ('Rovan Szary [BOT]',0,780,140,'blade');
+
+create function public.calion_bots()
+returns table(name text,portrait smallint,level integer,xp integer,wins integer,weapon integer,armor integer,strength integer,dexterity integer,intelligence integer,endurance integer)
+language sql stable set search_path='' as $$
+ with activity as (
+ select r.*, r.initial_xp+12*greatest(0,floor(extract(epoch from (now()-r.started))/(60*r.pace)))::int as total
+ from public.calion_bot_roster r
+ ), progress as (
+ select a.*,floor((sqrt(9+4*a.total/25.0)-1)/2)::int as lvl from activity a
+ )
+ select p.name,p.portrait,lvl,total-25*(lvl-1)*(lvl+2),total/12,
+ case when lvl>=5 then 3 when lvl>=2 then 2 else 1 end,
+ case when lvl>=4 then 6 when lvl>=2 then 5 else 4 end,
+ 5+(lvl-1)*case style when 'blade' then 3 when 'magic' then 0 else 1 end,
+ 5+case when style='swift' then 2*(lvl-1) else 0 end,
+ 5+case when style='magic' then 2*(lvl-1) else 0 end,
+ 5+(lvl-1)*case style when 'guard' then 2 when 'magic' then 1 else 0 end
+ from progress p
+$$;
+revoke all on function public.calion_bots() from public,anon,authenticated;
+create or replace function public.calion_ranking(page_no integer default 0)
+returns table (place bigint, name text, portrait smallint, level integer, xp integer, wins integer, weapon integer, armor integer)
+language sql stable security definer set search_path='' as $$
+ select row_number() over (order by h.level desc,h.xp desc,h.wins desc,h.name),
+ h.name,h.portrait,h.level,h.xp,h.wins,h.weapon,h.armor
+ from (
+ select name,portrait,level,xp,wins,weapon,armor from public.calion_online_heroes
+ union all select name,portrait,level,xp,wins,weapon,armor from public.calion_bots()
+ ) h
+ order by 1 limit 11 offset greatest(0,page_no::bigint)*10
+$$;
+create or replace function public.calion_arena(rival text default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ a public.calion_online_heroes;
+ b record;
+ bot boolean:=right(rival,5)='[BOT]';
+ attack_a int;
+ attack_b int;
+ result int;
+ history jsonb;
+begin
+ select * into strict a from public.calion_online_heroes where owner_id=auth.uid();
+ if rival is not null then
+   if bot then
+     select null::uuid as owner_id, bots.* into strict b from public.calion_bots() bots where bots.name=rival;
+   else
+     select * into strict b from public.calion_online_heroes where name=rival;
+   end if;
+   if a.owner_id=b.owner_id then raise exception 'self'; end if;
+   attack_a:=greatest(1,a.strength+a.dexterity/2+a.intelligence/2+(array[0,2,5,10])[a.weapon+1]-b.endurance/2-greatest(0,b.armor-3));
+   attack_b:=greatest(1,b.strength+b.dexterity/2+b.intelligence/2+(array[0,2,5,10])[b.weapon+1]-a.endurance/2-greatest(0,a.armor-3));
+   result:=sign(ceil(100.0/attack_b)-ceil(100.0/attack_a));
+   if bot then
+     insert into public.calion_bot_duels(challenger,rival_name,outcome) values(a.owner_id,rival,result)
+      on conflict do nothing;
+   else
+     insert into public.calion_duels(challenger,opponent,outcome) values(a.owner_id,b.owner_id,result)
+    on conflict do nothing;
+   end if;
+   if not found then return jsonb_build_object('repeat',true); end if;
+ end if;
+ select coalesce(jsonb_agg(row_to_json(log) order by log.happened desc),'[]'::jsonb) into history
+ from (select d.happened,h.name,case when d.challenger=a.owner_id then d.outcome else -d.outcome end as score,
+   d.challenger=a.owner_id as initiated
+   from public.calion_duels d join public.calion_online_heroes h on h.owner_id=case when d.challenger=a.owner_id then d.opponent else d.challenger end
+   where a.owner_id in (d.challenger,d.opponent) 
+   union all select bd.happened,bd.rival_name,bd.outcome::int,true from public.calion_bot_duels bd where challenger=a.owner_id
+   order by happened desc limit 10) log;
+ return jsonb_build_object('score',result,'history',history);
+end $$;

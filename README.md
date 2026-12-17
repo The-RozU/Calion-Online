@@ -1,4 +1,4 @@
-# Calion Online v0.0.11
+# Calion Online v0.0.12
 
 [Otwórz grę](https://the-rozu.github.io/Calion-Online/)
 
@@ -15,3 +15,4 @@ Wybierz postać z rankingu, aby stoczyć pojedynek. Obaj zawodnicy zaczynają z 
 Pojedynki są asynchroniczne, nie zmieniają zasobów ani punktacji łowów.
 Każdy gracz może wyzwać danego rywala raz na dzień według czasu polskiego.
 Testy lokalne bez połączenia z bazą uruchom przez `node regression.mjs` (Node 24).
+Pięciu rywali [BOT] rozwija się w czasie serwera. Ich pojedynki trafiają do historii gracza i osobnej tabeli calion_bot_duels.
