@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#11181a">
+<title>Calion Online</title>
+<link rel="preload" href="city.webp" as="image">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.js"></script>
+</head>
+<body>
+<div class="landscape"></div><div class="shade"></div>
+<main id="start">
+<header>
+<a href="https://the-rozu.github.io/Calion/" class="plate" data-icon="world">Świat Calionu</a>
+<button class="plate" data-icon="settings" data-action="settings" aria-label="Ustawienia"></button>
+</header>
+<section class="title">
+<div class="ornament"><svg width="66" height="44" viewBox="0 0 66 44" fill="currentColor"><path d="M5 10 20 21 24 11 33 23 42 11 46 21 61 10 54 32H12ZM13 35H53V39H13ZM33 0 38 8 33 16 28 8Z"/><path fill="#352621" d="M33 25 36 29 33 33 30 29Z"/></svg></div>
+<h1>Calion</h1><div class="online">ONLINE</div>
+<div class="actions">
+<button class="primary" data-action="enter">Wejdź do gry</button>
+<button class="plate" data-action="guest" id="guest">Zagraj jako gość</button>
+</div>
+<button class="text" data-action="account" id="account">Zaloguj się / Załóż konto</button>
+</section>
+<footer><button class="text" data-icon="news" data-action="news">Aktualności</button><span>v0.0.1</span></footer>
+</main>
+<main id="town" hidden>
+<header>
+<button class="plate identity" data-action="hero"><i class="face"></i><span><b id="nickname"></b><small id="level"></small></span></button>
+<div class="resources plate"><span data-icon="heart" id="hp"></span><span data-icon="bolt" id="energy"></span><span data-icon="coin" id="coins"></span></div>
+<button class="plate" data-icon="settings" data-action="settings" aria-label="Ustawienia"></button>
+</header>
+<div class="pins">
+<button class="plate" data-action="guild">Gildia</button>
+<button class="plate" data-action="castle">Zamek</button>
+<button class="plate" data-action="port">Port</button>
+<button class="plate" data-action="shop">Targ</button>
+</div>
+<nav aria-label="Menu postaci">
+<button data-action="hero" data-icon="hero">Postać</button>
+<button data-action="bag" data-icon="bag">Plecak</button>
+<button data-action="guild" data-icon="news">Zlecenia</button>
+<button data-action="battle" data-icon="swords">Walka</button>
+<button data-action="shop" data-icon="shop">Sklep</button>
+</nav>
+</main>
+<dialog aria-labelledby="heading"><button class="close" aria-label="Zamknij" data-action="close">×</button><h2 id="heading"></h2><section id="body"></section><div id="status" role="status"></div></dialog>
+<noscript>Włącz JavaScript, aby zagrać w Calion Online.</noscript>
+</body></html>

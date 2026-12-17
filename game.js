@@ -1,0 +1,158 @@
+import {session,sessionKey,login,logout,character} from "./data.js";
+const $=s=>document.querySelector(s);
+const dialog=$("dialog"), body=$("#body"), status=$("#status");
+const icons={
+  settings:"M10 2h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1z M16 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0",
+  world:"M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3z M9 2v17 M15 5v17",
+  news:"M6 3h14c3 0 3 5 0 5h-2 M18 6v13q0 3-3 3H5q-3 0-3-5h11q0 5 4 4 M5 17V5q0-2 2-2 M9 8h5 M9 12h5",
+  heart:"M12 21 3 12C-2 5 6 0 12 7c6-7 14-2 9 5z",
+  bolt:"M14 2 4 14h7l-1 8 10-13h-7z",
+  coin:"M22 12a10 10 0 1 0-20 0 10 10 0 0 0 20 0 M12 6l4 6-4 6-4-6z",
+  hero:"M12 2 3 6v7q0 5 9 9 9-4 9-9V6z M12 6v12 M8 10h8",
+  bag:"M8 6q0-8 8 0 M4 11q0-6 8-6t8 6v10H4z M4 11l8 3 8-3 M12 13v4",
+  swords:"M3 2l4 1 12 13-3 3L3 6z M14 20l6-6 M18 18l4 4 M15 9l6-7-1 5-3 4 M9 14l-7 8 M4 14l6 6",
+  shop:"M3 10l2-7h14l2 7q-2 5-6 1-3 4-6 0-4 4-6-1 M5 13v8h14v-8 M10 21v-6h4v6"
+};
+for(const el of document.querySelectorAll("[data-icon]")){
+  el.insertAdjacentHTML("afterbegin",'<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[el.dataset.icon]+'"/></svg>');
+}
+let hero=null, guest=false, revision=0;
+const btn=(action,text,kind="plate")=>'<button type="button" class="'+kind+'" data-action="'+action+'">'+text+'</button>';
+function modal(title,html){
+  revision++;
+  $("#heading").textContent=title;
+  body.innerHTML=html;
+  status.textContent="";
+  if(!dialog.open) dialog.showModal();
+  dialog.scrollTop=0;
+}
+function home(){
+  revision++;
+  dialog.close();
+  hero=null;
+  document.body.classList.remove("play");
+  $("#town").hidden=true;
+  $("#start").hidden=false;
+  $("#account").textContent=session()?"Moje konto":"Zaloguj się / Załóż konto";
+}
+function town(data){
+  hero=data;
+  dialog.close();
+  document.body.classList.add("play");
+  $("#start").hidden=true;
+  $("#town").hidden=false;
+  $("#nickname").textContent=hero.name;
+  $("#level").textContent="Poziom "+hero.level+(guest?" · Gość":"");
+  $(".identity i").dataset.id=hero.portrait;
+  for(const [id,value,label] of [["hp",hero.health,"Zdrowie"],["energy",hero.energy,"Energia"],["coins",hero.coins,"Monety"]]){
+    const el=$("#"+id);
+    el.replaceChildren(el.querySelector("svg"),String(value));
+    el.setAttribute("aria-label",label+" "+value);
+    el.title=label;
+  }
+}
+function auth(signup=false){
+  modal(signup?"Załóż konto":"Konto Calionu",`
+    <form id="auth">
+    <label>E-mail<input required type="email" name="email" autocomplete="email"></label>
+    <label>Hasło<input required type="password" minlength="6" name="password" autocomplete="${signup?"new":"current"}-password"></label>
+    ${signup?'<label>Powtórz hasło<input type="password" name="repeat" required autocomplete="new-password"></label>':""}
+    <button class="primary">${signup?"Utwórz konto":"Zaloguj się"}</button></form>
+    ${signup?btn("login","Mam już konto"):btn("signup","Załóż konto")+'<a href="https://the-rozu.github.io/Calion/">Odzyskaj hasło na stronie Calionu ↗</a>'}`);
+  $("#auth").onsubmit=e=>{
+    e.preventDefault();
+    const {email,password,repeat}=Object.fromEntries(new FormData(e.target));
+    if(signup && password!==repeat){status.textContent="Hasła nie są identyczne.";return}
+    run(async valid=>{
+      const ok=await login({email,password},signup);
+      if(!valid()) return;
+      if(ok){home();enter(false)}
+      else{auth();status.textContent="Sprawdź skrzynkę i potwierdź adres e-mail, a następnie zaloguj się."}
+    });
+  };
+}
+async function run(fn){
+  const id=++revision;
+  const valid=()=>id===revision && dialog.open;
+  const controls=Array.from(body.querySelectorAll("button,input"));
+  controls.forEach(el=>el.disabled=true);
+  status.textContent="Chwileczkę…";
+  try{await fn(valid)}
+  catch(e){
+    if(valid()) status.textContent=e.name==="Error"?e.message:"Brak połączenia lub dostępu do pamięci przeglądarki. Spróbuj ponownie.";
+  }finally{controls.forEach(el=>el.disabled=false)}
+}
+function enter(asGuest){
+  guest=asGuest;
+  if(!guest&&!session()) return auth();
+  modal("Brama miasta",btn(asGuest?"guest":"enter","Spróbuj ponownie")+(asGuest?"":btn("login","Zaloguj się ponownie","text")));
+  run(async valid=>{
+    const data=await character(guest);
+    if(valid()) data?town(data):creator();
+  });
+}
+function creator(){
+  modal("Stwórz postać",`
+    <i class="face preview" data-id="0"></i>
+    <div class="faces">${["Najemnik","Łuczniczka","Weteran","Czarodziejka"].map((name,i)=>`<button aria-label="${name}" aria-pressed="${i===0}" class="face" data-id="${i}"></button>`).join("")}</div>
+    <form id="create"><label>Imię postaci<input placeholder="Wpisz imię" required minlength="3" maxlength="24" autocomplete="off"></label>
+    <small>${guest?"Gość · Zapis tylko w tej przeglądarce. Postać gościa pozostanie osobna.":"Jedna postać na konto. Imię i portret wybierasz na stałe."}</small>
+    <button class="primary">Wejdź do miasta</button></form>`);
+  $(".faces").onclick=e=>{
+    if(!e.target.matches("button"))return;
+    $(".preview").dataset.id=e.target.dataset.id;
+    for(const face of $(".faces").children) face.setAttribute("aria-pressed",face===e.target);
+  };
+  $("#create").onsubmit=e=>{
+    e.preventDefault();
+    const name=$("#create input").value.trim().normalize("NFC");
+    if(name.length<3||!/^[a-ząćęłńóśźż]+([ -][a-ząćęłńóśźż]+)*$/i.test(name)){
+      status.textContent="Wpisz 3–24 litery. Wyrazy możesz oddzielić spacją lub łącznikiem.";return;
+    }
+    const portrait=Number($(".preview").dataset.id);
+    run(async valid=>{
+      const data=await character(guest,{name,portrait});
+      if(valid())town(data);
+    });
+  };
+}
+const places={
+  guild:["Gildia Poszukiwaczy","Na tablicy nie ma jeszcze zleceń. Tu pojawią się zadania za monety i doświadczenie."],
+  shop:["Targowisko","Stragany są jeszcze zamknięte. Tu kupisz zapasy na wyprawę."],
+  port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
+  castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
+  battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
+  bag:["Plecak","Twój plecak jest pusty."],
+  news:["Kronika zmian","Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+};
+const actions={
+  close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
+  login:()=>auth(),signup:()=>auth(true),
+  account:()=>session()?modal("Konto Calionu",btn("enter","Wejdź do gry","primary")+btn("logout","Wyloguj z Calionu")):auth(),
+  logout:async()=>{const result=logout();home();try{await result}catch{modal("Wylogowano lokalnie","Sesja na serwerze mogła pozostać aktywna.")}},
+  settings:()=>{
+    modal("Ustawienia",'<label><input id="pins" type="checkbox">Pokaż nazwy miejsc w mieście</label>'+ (hero?btn("home","Wróć do menu"):"")+btn("close","Gotowe","primary"));
+    $("#pins").checked=!document.body.classList.contains("compact");
+    $("#pins").onchange=e=>{
+      document.body.classList.toggle("compact",!e.target.checked);
+      try{localStorage.setItem("calion-online:pins",e.target.checked)}catch{}
+    };
+  },
+  hero:()=>{
+    modal(hero.name,`<i class="face preview" data-id="${Number(hero.portrait)}"></i><small>Poziom ${hero.level} · ${hero.xp} / 100 EXP</small>`+
+      Object.entries({"Zdrowie":hero.health+" / 100","Energia":hero.energy+" / 100","Monety":hero.coins,"Siła":hero.strength,"Zręczność":hero.dexterity,"Inteligencja":hero.intelligence,"Wytrzymałość":hero.endurance}).map(([key,v])=>`<div class="row">${key}<b>${String(v).replace(/[^0-9 /]/g,"")}</b></div>`).join(""));
+  }
+};
+document.addEventListener("click",e=>{
+  const action=e.target.closest("[data-action]")?.dataset.action;
+  if(!action)return;
+  if(places[action]){
+    const [title,text]=places[action];
+    modal(title,"<p>"+text+"</p>"+btn("close",hero?"Wróć do miasta":"Zamknij"));
+  }else actions[action]();
+});
+window.addEventListener("storage",e=>{
+  if(e.key===sessionKey||e.key===null)home();
+});
+try{document.body.classList.toggle("compact",localStorage.getItem("calion-online:pins")==="false")}catch{}
+home();
