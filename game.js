@@ -1,4 +1,4 @@
-import {session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=5";
+import {prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=6";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -122,15 +122,14 @@ function creator(){
   };
 }
 const places={
-  shop:["Targowisko","Stragany są jeszcze zamknięte. Tu kupisz zapasy na wyprawę."],
   port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
   battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
 
-  news:["Kronika zmian","0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
-  guild:()=>board(),bag:()=>inventory(),
+  guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
   login:()=>auth(),signup:()=>auth(true),
   account:()=>session()?modal("Konto Calionu",btn("enter","Wejdź do gry","primary")+btn("logout","Wyloguj z Calionu")):auth(),
@@ -242,7 +241,7 @@ async function perform(code){
       const result=await orders(guest,code);
       if(!valid())return;
       town(result);
-      if(code<20)actions.hero();else inventory();
+      if(code<20)actions.hero();else if(code<30)inventory();else shop(code%10);
     });
   }finally{pending=false}
 }
@@ -261,5 +260,15 @@ function line(id,label,action){
 }
 function inventory(){
   modal("Plecak",loadout()+(hero.gear||[1,4]).map(id=>line(id,[hero.weapon,hero.armor].includes(id)?"Zdejmij":"Załóż",20+id)).join("")+
-    line(7,hero.health===100?"Pełne HP":hero.potions===0?"Brak":"Wypij",hero.health<100&&hero.potions?27:null)+btn("hero","Postać"));
+    line(7,hero.health===100?"Pełne HP":hero.potions===0?"Brak":"Wypij",hero.health<100&&hero.potions?27:null)+btn("shop","Na targ")+btn("hero","Postać"));
+}
+function shop(bought){
+  const stock=[7,2,5,3,6].map(id=>{
+    if(hero.gear.includes(id))return line(id,"W plecaku");
+    if(hero.level<limits[id])return line(id,"Od poz. "+limits[id]);
+    if(hero.coins<prices[id])return line(id,"Brakuje "+(prices[id]-hero.coins)+" monet");
+    return line(id,prices[id]+" monet",30+id);
+  }).join("");
+  modal("Targowisko",`<strong>Sakwa · ${+hero.coins} monet</strong>`+
+   (bought?`<small>Kupiono · ${items[bought][0]}</small>`:"<small>Wybierz cenę, aby kupić przedmiot.</small>")+stock+btn("bag","Otwórz plecak"));
 }

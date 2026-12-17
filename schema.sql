@@ -26,6 +26,7 @@ alter table public.calion_online_heroes
 
 alter table public.calion_online_heroes add column points int not null default 0;
 alter table public.calion_online_heroes add column gear int[] not null default '{1,4}', add column weapon int not null default 0, add column armor int not null default 0, add column potions int not null default 2;
+
 create or replace function public.calion_orders(choice int default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -75,6 +76,11 @@ begin
    if h.health>=100 or h.potions<1 then raise exception 'no_heal'; end if;
    h.health:=least(100,h.health+40);
    h.potions:=h.potions-1;
+ elsif choice between 31 and 37 then
+   price:=(array[10,35,110,10,40,120,6])[idx];
+   if h.coins<price or idx=any(h.gear) or h.level<(array[1,1,3,1,2,3,1])[idx] then raise exception 'unavailable'; end if;
+   h.coins:=h.coins-price;
+   if idx=7 then h.potions:=h.potions+1; else h.gear:=array_append(h.gear,idx); end if;
  end if;
  while h.xp>=50*(h.level+1) loop
    h.xp:=h.xp-50*(h.level+1);

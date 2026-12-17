@@ -104,6 +104,10 @@ export async function orders(guest,choice=0){
     if(!h.potions||h.health>=100)throw Error("Nie możesz użyć mikstury.");
     h.potions--;
     h.health=Math.min(100,h.health+40);
+  }else if(choice>=31&&choice<=37){
+    if(h.coins<prices[idx]||h.level<limits[idx]||h.gear.includes(idx))throw Error("Nie możesz kupić tego przedmiotu.");
+    h.coins-=prices[idx];
+    if(idx===7)h.potions++;else h.gear.push(idx);
   }else if(choice){
     const next=jobs[choice];
     if(job||h.energy<next.cost) throw Error("Odśwież tablicę zleceń.");
@@ -121,3 +125,5 @@ export async function orders(guest,choice=0){
   localStorage.setItem(guestKey,JSON.stringify(h));
   return h;
 }
+export const prices=[0,10,35,110,10,40,120,6];
+export const limits=[0,1,1,3,1,2,3,1];
