@@ -167,3 +167,7 @@ function duel(h,id){
   return {hit,damage,rounds,victory};
 }
 export const goals=[0,3,3,2,1];
+
+export function ranking(page_no){
+  return request("/rest/v1/rpc/calion_ranking",{page_no});
+}

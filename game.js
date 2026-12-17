@@ -1,4 +1,4 @@
-import {goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=9";
+import {ranking,goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=10";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -105,7 +105,7 @@ function creator(){
     <i class="face preview" data-id="0"></i>
     <div class="faces">${["Najemnik","Łuczniczka","Weteran","Czarodziejka"].map((name,i)=>`<button aria-label="${name}" aria-pressed="${i===0}" class="face" data-id="${i}"></button>`).join("")}</div>
     <form id="create"><label>Imię postaci<input placeholder="Wpisz imię" required minlength="3" maxlength="24" autocomplete="off"></label>
-    <small>${guest?"Gość · Zapis tylko w tej przeglądarce. Postać gościa pozostanie osobna.":"Jedna postać na konto. Imię i portret wybierasz na stałe."}</small>
+    <small>${guest?"Gość · Zapis tylko w tej przeglądarce. Postać gościa pozostanie osobna.":"Imię, portret, poziom, EXP, zwycięstwa i założony sprzęt będą publiczne. Wybór imienia i portretu jest stały."}</small>
     <button class="primary">Wejdź do miasta</button></form>`);
   $(".faces").onclick=e=>{
     if(!e.target.matches("button"))return;
@@ -127,9 +127,10 @@ function creator(){
 }
 const places={
 
-  news:["Kronika zmian","0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.10 · Ranking i publiczne profile</p><p>0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
+  ranks:()=>ranks(0),prev:()=>ranks(page-1),next:()=>ranks(page+1),backlist:()=>showRanks(),
   port:()=>bounties(1),castle:()=>bounties(2),guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),battle:()=>hunt(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
   login:()=>auth(),signup:()=>auth(true),
@@ -147,6 +148,7 @@ const actions={
     modal("Calion",[
       ["close","Miasto","world"],["hero","Postać","hero"],["bag","Plecak","bag"],
       ["guild","Zlecenia","news"],["battle","Walka","swords"],["shop","Sklep","shop"],
+      ["ranks","Ranking","hero"],
       ["port","Port","world"],["castle","Zamek","hero"],["settings","Ustawienia","settings"],
       ["home","Ekran startowy","menu"]
     ].map(([action,label,icon])=>btn(action,document.querySelector('[data-icon="'+icon+'"] svg').outerHTML+label,"link")).join(""));
@@ -169,6 +171,7 @@ dialog.addEventListener("click",e=>{
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   if(!action)return;
+  if(action.startsWith("player_"))return profile(+action.slice(7));
   if(action.startsWith("foe_"))return encounter(+action.slice(4));
   if(action.startsWith("act_"))return perform(+action.slice(4));
   if(action.startsWith("job_"))return board(Number(action.slice(4)));
@@ -252,8 +255,8 @@ const items=[null,
  ["Skórzany kaftan","+1 do obrony"],["Kolczuga","+2 do obrony"],["Zbroja płytowa","+3 do obrony"],
  ["Mikstura zdrowia","+40 HP"]
 ];
-function loadout(){
-  return `<div class="slots"><small>Broń<b>${items[hero.weapon]?.[0]||"Brak"}</b></small><small>Pancerz<b>${items[hero.armor]?.[0]||"Brak"}</b></small></div>`;
+function loadout(p=hero){
+  return `<div class="slots"><small>Broń<b>${items[p.weapon]?.[0]||"Brak"}</b></small><small>Pancerz<b>${items[p.armor]?.[0]||"Brak"}</b></small></div>`;
 }
 function line(id,label,action){
   const [name,desc]=items[id];
@@ -325,4 +328,39 @@ function bounties(zone,notice=""){
   }).join("");
   modal(port?"Port":"Zamek",notice+"<strong>"+intro+"</strong><p>"+story+"</p>"+cards+
     "<small>Każdą nagrodę możesz odebrać raz. Cele zaliczają się automatycznie od wersji 0.0.9.</small>"+btn(port?"castle":"port",port?"Nagrody zamkowe":"Nagroda w porcie"));
+}
+
+let standings=[],page=0;
+function ranks(n){
+  modal("Ranking",btn("ranks","Spróbuj ponownie"));
+  run(async valid=>{
+    const rows=await ranking(n);
+    if(!valid())return;
+    standings=rows;
+    page=n;
+    showRanks();
+  });
+}
+function escaped(text){
+  const node=document.createElement("span");
+  node.textContent=text;
+  return node.innerHTML;
+}
+function showRanks(){
+  const rows=standings.slice(0,10).map((p,i)=>btn("player_"+i,
+    `<b>${p.place}</b><i class="face" data-id="${p.portrait}"></i><span>${escaped(p.name)}
+    <small>Poz. ${p.level} · ${p.xp} EXP · ${p.wins} wygr.</small></span>`,
+    "rank"+(hero&&!guest&&hero.name===p.name?" mine":""))).join("");
+  modal("Ranking",'<small>Poziom · EXP · zwycięstwa w łowach</small><div class="ladder">'+
+    (rows||"<p>Żadna postać nie trafiła jeszcze do rankingu.</p>")+"</div>"+
+    '<div class="paging">'+(page?btn("prev","Wstecz","trade"):"")+
+    "<small>Strona "+(page+1)+"</small>"+(standings.length>10?btn("next","Dalej","trade"):"")+"</div>"+
+    (guest&&hero?"<small>Do rankingu trafiają tylko postacie z kontem.</small>":""));
+}
+function profile(i){
+  const p=standings[i];
+  modal(p.name,`<i class="face preview" data-id="${p.portrait}"></i>
+    <strong>Miejsce ${p.place} · Poziom ${p.level}</strong>
+    <p>${p.xp} / ${50*(p.level+1)} EXP · Wygrane łowy: ${p.wins}</p>`+
+    loadout(p)+btn("backlist","Wróć do rankingu"));
 }

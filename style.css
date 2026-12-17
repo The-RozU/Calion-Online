@@ -127,3 +127,10 @@ progress{width:100%;display:block;height:13px}
 .foe .beast{width:60px;margin:0;flex-shrink:0}
 summary{cursor:pointer;color:var(--gold);padding:10px}
 .reward:before{content:"!";position:absolute;right:-10px;top:-14px;color:#271a0e;background:var(--gold);width:22px;border-radius:50%;line-height:22px;font-weight:bold}
+.rank{display:flex;width:100%;padding:8px 0;justify-content:start;text-align:left;border-bottom:1px solid #80653870;overflow-wrap:anywhere}
+.rank b{width:32px;text-align:center;color:var(--gold)}
+.rank i{flex:none}
+.rank:hover,.mine{background:#23625555}
+.paging{display:flex;align-items:center;justify-content:space-evenly}
+h2{overflow-wrap:anywhere}
+@media(max-width:400px){footer .text{font-size:13px;letter-spacing:0}}

@@ -123,3 +123,14 @@ begin
 end $$;
 revoke all on function public.calion_orders(int) from public,anon;
 grant execute on function public.calion_orders(int) to authenticated;
+
+create function public.calion_ranking(page_no integer default 0)
+returns table (place bigint, name text, portrait smallint, level integer, xp integer, wins integer, weapon integer, armor integer)
+language sql stable security definer set search_path='' as $$
+ select row_number() over (order by h.level desc,h.xp desc,h.wins desc,h.name),
+ h.name,h.portrait,h.level,h.xp,h.wins,h.weapon,h.armor
+ from public.calion_online_heroes h
+ order by 1 limit 11 offset greatest(0,page_no::bigint)*10
+$$;
+revoke all on function public.calion_ranking(integer) from public;
+grant execute on function public.calion_ranking(integer) to anon,authenticated;
