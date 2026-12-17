@@ -24,12 +24,22 @@ alter table public.calion_online_heroes
  add column task_id int, add column ready_at timestamptz,
  add column energy_at timestamptz not null default now();
 
-create function public.calion_orders(choice int default 0)
+alter table public.calion_online_heroes add column points int not null default 0;
+create or replace function public.calion_orders(choice int default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
  h public.calion_online_heroes;
  t timestamptz;
  ticks int;
+ idx int:=choice%10;
+ price int;
+ dmg int;
+ rounds int;
+ loss int;
+ bonus int;
+ victory boolean;
+ report jsonb:='{}';
+
 begin
  select * into strict h from public.calion_online_heroes where owner_id=auth.uid() for update;
  t:=clock_timestamp();
@@ -47,11 +57,27 @@ begin
    h.task_id:=choice;
    h.energy:=h.energy-(array[1,2,4])[choice];
    h.ready_at:=t+(array[10,25,45])[choice]*interval '1 minute';
+ elsif choice between 11 and 14 then
+   if h.points<1 then raise exception 'no_points'; end if;
+   h.points:=h.points-1;
+   case idx
+    when 1 then h.strength:=h.strength+1;
+    when 2 then h.dexterity:=h.dexterity+1;
+    when 3 then h.intelligence:=h.intelligence+1;
+    when 4 then h.endurance:=h.endurance+1;
+   end case;
  end if;
+ while h.xp>=50*(h.level+1) loop
+   h.xp:=h.xp-50*(h.level+1);
+   h.level:=h.level+1;
+   h.points:=h.points+3;
+   h.health:=100;
+   ticks:=1;
+ end loop;
  if choice<>0 or ticks>0 then
-   update public.calion_online_heroes set energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
+   update public.calion_online_heroes set points=h.points,level=h.level,strength=h.strength,dexterity=h.dexterity,intelligence=h.intelligence,endurance=h.endurance,energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
  end if;
- return to_jsonb(h)||jsonb_build_object('server_ms',floor(extract(epoch from t)*1000));
+ return to_jsonb(h)||report||jsonb_build_object('server_ms',floor(extract(epoch from t)*1000));
 end $$;
 revoke all on function public.calion_orders(int) from public,anon;
 grant execute on function public.calion_orders(int) to authenticated;

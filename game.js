@@ -1,4 +1,4 @@
-import {session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=3";
+import {session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=4";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -127,7 +127,7 @@ const places={
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
   battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
   bag:["Plecak","Twój plecak jest pusty."],
-  news:["Kronika zmian","0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
   guild:()=>board(),
@@ -153,14 +153,14 @@ const actions={
     dialog.classList.add("drawer");
   },
   hero:()=>{
-    const bar=(label,value,color)=>`<label class="meter">${label}<b>${+value} / 100</b><progress value="${+value}" max="100" style="accent-color:${color}"></progress></label>`;
+    const bar=(label,value,color,max=100)=>`<label class="meter">${label}<b>${+value} / ${max}</b><progress value="${+value}" max="${max}" style="accent-color:${color}"></progress></label>`;
     modal(hero.name,`<div class="summary"><i class="face" data-id="${+hero.portrait}"></i>
       <div>Poziom ${+hero.level}<small>${+hero.coins} monet</small></div></div>
-      ${bar("Doświadczenie",hero.xp,"#e7b55b")}${bar("Zdrowie",hero.health,"#c75249")}${bar("Energia",energyNow(hero,Date.now()+offset),"#54baca")}
-      <div class="stats">`+[
+      ${bar("Doświadczenie",hero.xp,"#e7b55b",50*(hero.level+1))}${bar("Zdrowie",hero.health,"#c75249")}${bar("Energia",energyNow(hero,Date.now()+offset),"#54baca")}
+      <small>Punkty do rozdania: ${hero.points||0} · +3 za poziom</small><div class="stats">`+[
         ["Siła",hero.strength,"Ataki wręcz"],["Zręczność",hero.dexterity,"Celność i uniki"],
         ["Inteligencja",hero.intelligence,"Moc zaklęć"],["Wytrzymałość",hero.endurance,"Odporność"]
-      ].map(([label,n,desc])=>`<div>${label} <b>${+n}</b><small>${desc}</small></div>`).join("")+"</div>"+btn("bag","Plecak"));
+      ].map(([label,n,desc],i)=>`<div>${label} <b>${+n}</b><small>${desc}</small>${hero.points?btn("act_"+(11+i),"+1","plus"):""}</div>`).join("")+"</div>"+btn("bag","Plecak"));
   }
 };
 dialog.addEventListener("click",e=>{
@@ -169,6 +169,7 @@ dialog.addEventListener("click",e=>{
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   if(!action)return;
+  if(action.startsWith("act_"))return perform(+action.slice(4));
   if(action.startsWith("job_"))return board(Number(action.slice(4)));
   if(places[action]){
     const [title,text]=places[action];
@@ -209,6 +210,7 @@ function board(choice=0){
   const reward=jobs[hero.task_id];
   modal("Tablica zleceń",btn("guild","Odśwież tablicę"));
   run(async valid=>{
+    const before=hero.level;
     const data=await orders(guest,choice);
     if(!valid())return;
     town(data);
@@ -220,10 +222,27 @@ function board(choice=0){
       tick();
       return;
     }
-    const note=choice===-1&&reward?"<strong>Odebrano · "+gain(reward)+"</strong>":"";
+    const note=choice===-1&&reward?levelUp(before)+"<strong>Odebrano · "+gain(reward)+"</strong>":"";
     modal("Tablica zleceń",note+`<p>Energia ${+data.energy}/100 · +1 co 30 min</p>`+
       jobs.slice(1).map((j,i)=>`<button class="plate order" data-action="job_${i+1}" ${data.energy<j.cost?"disabled":""}>
       <b>${j.name}</b><small>${j.min} min · Koszt energii: ${j.cost}</small>
       <span>${gain(j)}</span></button>`).join("")+"<small>Możesz wykonywać jedno zlecenie naraz. Czas płynie także po zamknięciu gry.</small>");
   });
+}
+function levelUp(before){
+  return hero.level>before?`<strong>Awans na poziom ${hero.level}! +${3*(hero.level-before)} pkt. · Pełne zdrowie</strong>`:"";
+}
+let pending=false;
+async function perform(code){
+  if(pending)return;
+  pending=true;
+  const before=hero.level;
+  try{
+    await run(async valid=>{
+      const result=await orders(guest,code);
+      if(!valid())return;
+      town(result);
+      actions.hero();
+    });
+  }finally{pending=false}
 }

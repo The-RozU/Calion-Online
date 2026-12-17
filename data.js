@@ -87,12 +87,23 @@ export async function orders(guest,choice=0){
     h.coins+=job.coins;
     h.xp+=job.xp;
     h.task_id=h.ready_at=null;
+  }else if(choice>=11&&choice<=14){
+    if(!h.points)throw Error("Brak punktów.");
+    h.points--;
+    h[["strength","dexterity","intelligence","endurance"][choice-11]]++;
   }else if(choice){
     const next=jobs[choice];
     if(job||h.energy<next.cost) throw Error("Odśwież tablicę zleceń.");
     h.energy-=next.cost;
     h.task_id=choice;
     h.ready_at=new Date(now+next.min*60000).toISOString();
+  }
+  h.points??=0;
+  while(h.xp>=50*(h.level+1)){
+    h.xp-=50*(h.level+1);
+    h.level++;
+    h.points+=3;
+    h.health=100;
   }
   localStorage.setItem(guestKey,JSON.stringify(h));
   return h;
