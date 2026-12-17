@@ -81,6 +81,8 @@ export async function orders(guest,choice=0){
   const energy=energyNow(h,now);
   h.energy_at=new Date(energy===100?now:Date.parse(h.energy_at)+(energy-h.energy)*1800000).toISOString();
   h.energy=energy;
+  h.kills??=[0,0,0,0];
+  h.honors??=[];
   h.gear??=[1,4];
   h.potions??=2;
   h.weapon??=0;
@@ -111,6 +113,9 @@ export async function orders(guest,choice=0){
     if(idx===7)h.potions++;else h.gear.push(idx);
   }else if(choice>=41&&choice<=44){
     report=duel(h,idx);
+  }else if(choice>=51&&choice<=54){
+    if(h.honors.includes(idx)||h.kills[idx-1]<goals[idx])throw Error("Nagroda niedostępna.");
+    h.honors.push(idx);h.coins+=10*idx;h.xp+=15*idx;
   }else if(choice===45){
     if(h.health>=100||!h.energy)throw Error("Nie możesz teraz odpocząć.");
     h.energy--;
@@ -155,8 +160,10 @@ function duel(h,id){
   const victory=h.health>0;
   if(victory){
     h.wins=(h.wins||0)+1;
+    h.kills[id-1]++;
     h.xp+=xp;
     h.coins+=coins;
   }
   return {hit,damage,rounds,victory};
 }
+export const goals=[0,3,3,2,1];

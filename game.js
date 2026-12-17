@@ -1,4 +1,4 @@
-import {enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=8";
+import {goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=9";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -39,6 +39,10 @@ function home(){
 }
 function town(data){
   hero=data;
+  for(const [place,id] of [["port",1],["castle",2]]){
+    const pin=document.querySelector(".pins [data-action="+place+"]");
+    pin.classList.toggle("reward",id===1?eligible(1):[2,3,4].some(eligible));
+  }
   offset=(data.server_ms||Date.now())-Date.now();
   tick();
   dialog.close();
@@ -122,13 +126,11 @@ function creator(){
   };
 }
 const places={
-  port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
-  castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
 
-  news:["Kronika zmian","0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
-  guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),battle:()=>hunt(),
+  port:()=>bounties(1),castle:()=>bounties(2),guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),battle:()=>hunt(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
   login:()=>auth(),signup:()=>auth(true),
   account:()=>session()?modal("Konto Calionu",btn("enter","Wejdź do gry","primary")+btn("logout","Wyloguj z Calionu")):auth(),
@@ -241,7 +243,7 @@ async function perform(code){
       const result=await orders(guest,code);
       if(!valid())return;
       town(result);
-      if(code<20)actions.hero();else if(code<30)inventory();else if(code<40)shop(code%10);else if(code===45)hunt();else recap(code%10,before);
+      if(code>50)bounties(code===51?1:2,levelUp(before)+"<strong>Odebrano · +"+(code%10)*15+" EXP · +"+(code%10)*10+" monet</strong>");else if(code<20)actions.hero();else if(code<30)inventory();else if(code<40)shop(code%10);else if(code===45)hunt();else recap(code%10,before);
     });
   }finally{pending=false}
 }
@@ -304,5 +306,23 @@ function recap(id,before){
   modal(victory?"Zwycięstwo!":"Porażka",beast(id)+`<p>${name} · Rundy: ${rounds}</p>`+
     (victory?`<strong>+${xp} EXP · +${coins} monet</strong>`:"<p>Odpocznij lub wypij miksturę.</p>")+
     levelUp(before)+`<p>Zdrowie po walce: ${hero.health}/100</p><details><summary>Przebieg walki</summary>${log}</details>`+
-    (before<hero.level?btn("hero","Rozdaj punkty"):"")+btn("battle","Wróć na łowy","primary"));
+    (eligible(id)?btn(id===1?"port":"castle","Odbierz nagrodę za łowy"):"")+(before<hero.level?btn("hero","Rozdaj punkty"):"")+btn("battle","Wróć na łowy","primary"));
+}
+function eligible(id){
+  return !hero.honors?.includes(id)&&(hero.kills?.[id-1]||0)>=goals[id];
+}
+function bounties(zone,notice=""){
+  const port=zone===1;
+  const titles=["","Zęby w workach z mąką","Wilczy trakt","Rozbita zasadzka","Bestia z północy"];
+  const intro=port?"Geran Voss, Straż Portowa":"Dziedziniec zamkowy";
+  const story=port?"„Ktoś przegryza worki w magazynie. Pozbądź się trzech szczurów, zanim przypłynie kolejny transport.”":"Straż wyznaczyła nagrody za oczyszczenie dróg do Calionu.";
+  const cards=(port?[1]:[2,3,4]).map(id=>{
+    const taken=hero.honors?.includes(id);
+    const n=hero.kills?.[id-1]||0;
+    const action=taken?"":eligible(id)?btn("act_"+(50+id),"Odbierz","trade"):hero.level>=id?btn("foe_"+id,"Na łowy","trade"):"<small>Od poz. "+id+"</small>";
+    return `<div class="item"><div>${titles[id]}<small>${enemies[id][0]} · ${n}/${goals[id]}</small>
+      <small>${taken?"Nagroda odebrana":"+"+id*15+" EXP · +"+id*10+" monet"}</small></div>${action}</div>`;
+  }).join("");
+  modal(port?"Port":"Zamek",notice+"<strong>"+intro+"</strong><p>"+story+"</p>"+cards+
+    "<small>Każdą nagrodę możesz odebrać raz. Cele zaliczają się automatycznie od wersji 0.0.9.</small>"+btn(port?"castle":"port",port?"Nagrody zamkowe":"Nagroda w porcie"));
 }

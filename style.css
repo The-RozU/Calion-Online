@@ -126,3 +126,4 @@ progress{width:100%;display:block;height:13px}
 .foe{justify-content:flex-start;text-align:left;gap:14px;padding:10px}
 .foe .beast{width:60px;margin:0;flex-shrink:0}
 summary{cursor:pointer;color:var(--gold);padding:10px}
+.reward:before{content:"!";position:absolute;right:-10px;top:-14px;color:#271a0e;background:var(--gold);width:22px;border-radius:50%;line-height:22px;font-weight:bold}
