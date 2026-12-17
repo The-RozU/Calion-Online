@@ -1,4 +1,4 @@
-import {enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=7";
+import {enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=8";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -125,7 +125,7 @@ const places={
   port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
 
-  news:["Kronika zmian","0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
   guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),battle:()=>hunt(),

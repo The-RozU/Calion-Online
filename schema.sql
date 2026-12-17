@@ -1,33 +1,3 @@
-create table public.calion_online_heroes (
-  owner_id uuid primary key default auth.uid() references auth.users(id) on delete cascade,
-  name text not null check (char_length(name) between 3 and 24 and name = trim(name) and name ~ '^[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+([ -][A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]+)*$'),
-  portrait smallint not null check (portrait between 0 and 3),
-  level integer not null default 1,
-  xp integer not null default 0,
-  health integer not null default 100,
-  energy integer not null default 100,
-  coins integer not null default 50,
-  strength integer not null default 5,
-  dexterity integer not null default 5,
-  intelligence integer not null default 5,
-  endurance integer not null default 5,
-  created_at timestamptz not null default now()
-);
-create unique index online_hero_name on public.calion_online_heroes (lower(name));
-alter table public.calion_online_heroes enable row level security;
-revoke all on public.calion_online_heroes from public, anon, authenticated;
-grant select, insert(name, portrait) on public.calion_online_heroes to authenticated;
-create policy read_my_hero on public.calion_online_heroes for select to authenticated using ((select auth.uid()) = owner_id);
-create policy create_my_hero on public.calion_online_heroes for insert to authenticated with check ((select auth.uid()) = owner_id);
-
-alter table public.calion_online_heroes
- add column task_id int, add column ready_at timestamptz,
- add column energy_at timestamptz not null default now();
-
-alter table public.calion_online_heroes add column points int not null default 0;
-alter table public.calion_online_heroes add column gear int[] not null default '{1,4}', add column weapon int not null default 0, add column armor int not null default 0, add column potions int not null default 2;
-
-alter table public.calion_online_heroes add column wins int not null default 0;
 create or replace function public.calion_orders(choice int default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -110,9 +80,7 @@ begin
    ticks:=1;
  end loop;
  if choice<>0 or ticks>0 then
-   update public.calion_online_heroes set points=h.points,level=h.level,strength=h.strength,dexterity=h.dexterity,intelligence=h.intelligence,endurance=h.endurance,gear=h.gear,weapon=h.weapon,armor=h.armor,potions=h.potions,wins=h.wins,energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
+   update public.calion_online_heroes set health=h.health,points=h.points,level=h.level,strength=h.strength,dexterity=h.dexterity,intelligence=h.intelligence,endurance=h.endurance,gear=h.gear,weapon=h.weapon,armor=h.armor,potions=h.potions,wins=h.wins,energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
  end if;
  return to_jsonb(h)||report||jsonb_build_object('server_ms',floor(extract(epoch from t)*1000));
 end $$;
-revoke all on function public.calion_orders(int) from public,anon;
-grant execute on function public.calion_orders(int) to authenticated;
