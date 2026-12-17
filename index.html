@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#11181a">
 <title>Calion Online</title>
 <link rel="preload" href="city.webp" as="image">
-<link rel="stylesheet" href="style.css">
-<script type="module" src="game.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="game.js?v=2"></script>
 </head>
 <body>
 <div class="landscape"></div><div class="shade"></div>
@@ -25,10 +25,11 @@
 </div>
 <button class="text" data-action="account" id="account">Zaloguj się / Załóż konto</button>
 </section>
-<footer><button class="text" data-icon="news" data-action="news">Aktualności</button><span>v0.0.1</span></footer>
+<footer><button class="text" data-icon="news" data-action="news">Aktualności</button><span>v0.0.2</span></footer>
 </main>
 <main id="town" hidden>
 <header>
+<button class="plate menu" data-action="menu" aria-label="Menu" aria-haspopup="dialog" data-icon="menu"></button>
 <button class="plate identity" data-action="hero"><i class="face"></i><span><b id="nickname"></b><small id="level"></small></span></button>
 <div class="resources plate"><span data-icon="heart" id="hp"></span><span data-icon="bolt" id="energy"></span><span data-icon="coin" id="coins"></span></div>
 <button class="plate" data-icon="settings" data-action="settings" aria-label="Ustawienia"></button>

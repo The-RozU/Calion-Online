@@ -2,6 +2,7 @@ import {session,sessionKey,login,logout,character} from "./data.js";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
+  menu:"M2 5h20 M2 12h20 M2 19h20",
   settings:"M10 2h4l1 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-1 3h-4l-1-3-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1 2-1z M16 12a4 4 0 1 0-8 0 4 4 0 0 0 8 0",
   world:"M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3z M9 2v17 M15 5v17",
   news:"M6 3h14c3 0 3 5 0 5h-2 M18 6v13q0 3-3 3H5q-3 0-3-5h11q0 5 4 4 M5 17V5q0-2 2-2 M9 8h5 M9 12h5",
@@ -20,6 +21,7 @@ let hero=null, guest=false, revision=0;
 const btn=(action,text,kind="plate")=>'<button type="button" class="'+kind+'" data-action="'+action+'">'+text+'</button>';
 function modal(title,html){
   revision++;
+  dialog.classList.remove("drawer");
   $("#heading").textContent=title;
   body.innerHTML=html;
   status.textContent="";
@@ -123,7 +125,7 @@ const places={
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
   battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
   bag:["Plecak","Twój plecak jest pusty."],
-  news:["Kronika zmian","Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
@@ -138,11 +140,29 @@ const actions={
       try{localStorage.setItem("calion-online:pins",e.target.checked)}catch{}
     };
   },
+  menu:()=>{
+    modal("Calion",[
+      ["close","Miasto","world"],["hero","Postać","hero"],["bag","Plecak","bag"],
+      ["guild","Zlecenia","news"],["battle","Walka","swords"],["shop","Sklep","shop"],
+      ["port","Port","world"],["castle","Zamek","hero"],["settings","Ustawienia","settings"],
+      ["home","Ekran startowy","menu"]
+    ].map(([action,label,icon])=>btn(action,document.querySelector('[data-icon="'+icon+'"] svg').outerHTML+label,"link")).join(""));
+    dialog.classList.add("drawer");
+  },
   hero:()=>{
-    modal(hero.name,`<i class="face preview" data-id="${Number(hero.portrait)}"></i><small>Poziom ${hero.level} · ${hero.xp} / 100 EXP</small>`+
-      Object.entries({"Zdrowie":hero.health+" / 100","Energia":hero.energy+" / 100","Monety":hero.coins,"Siła":hero.strength,"Zręczność":hero.dexterity,"Inteligencja":hero.intelligence,"Wytrzymałość":hero.endurance}).map(([key,v])=>`<div class="row">${key}<b>${String(v).replace(/[^0-9 /]/g,"")}</b></div>`).join(""));
+    const bar=(label,value,color)=>`<label class="meter">${label}<b>${+value} / 100</b><progress value="${+value}" max="100" style="accent-color:${color}"></progress></label>`;
+    modal(hero.name,`<div class="summary"><i class="face" data-id="${+hero.portrait}"></i>
+      <div>Poziom ${+hero.level}<small>${+hero.coins} monet</small></div></div>
+      ${bar("Doświadczenie",hero.xp,"#e7b55b")}${bar("Zdrowie",hero.health,"#c75249")}${bar("Energia",hero.energy,"#54baca")}
+      <div class="stats">`+[
+        ["Siła",hero.strength,"Ataki wręcz"],["Zręczność",hero.dexterity,"Celność i uniki"],
+        ["Inteligencja",hero.intelligence,"Moc zaklęć"],["Wytrzymałość",hero.endurance,"Odporność"]
+      ].map(([label,n,desc])=>`<div>${label} <b>${+n}</b><small>${desc}</small></div>`).join("")+"</div>"+btn("bag","Plecak"));
   }
 };
+dialog.addEventListener("click",e=>{
+  if(e.target===dialog && dialog.classList.contains("drawer") && e.clientX>dialog.getBoundingClientRect().right)dialog.close();
+});
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   if(!action)return;
