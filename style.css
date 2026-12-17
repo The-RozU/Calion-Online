@@ -122,3 +122,7 @@ progress{width:100%;display:block;height:13px}
 .item{border-bottom:1px solid #80653870;text-align:left;padding-bottom:9px}
 .item>:last-child{margin-left:auto}
 .trade{color:var(--gold);background:#173830;border:1px solid #997944;min-width:76px;padding:5px}
+.beast{background-image:url(beasts.webp);width:130px;margin:auto}
+.foe{justify-content:flex-start;text-align:left;gap:14px;padding:10px}
+.foe .beast{width:60px;margin:0;flex-shrink:0}
+summary{cursor:pointer;color:var(--gold);padding:10px}

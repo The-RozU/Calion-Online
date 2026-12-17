@@ -1,4 +1,4 @@
-import {prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=6";
+import {enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=7";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -124,12 +124,11 @@ function creator(){
 const places={
   port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
-  battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
 
-  news:["Kronika zmian","0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
-  guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),
+  guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),battle:()=>hunt(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
   login:()=>auth(),signup:()=>auth(true),
   account:()=>session()?modal("Konto Calionu",btn("enter","Wejdź do gry","primary")+btn("logout","Wyloguj z Calionu")):auth(),
@@ -156,9 +155,9 @@ const actions={
     modal(hero.name,`<div class="summary"><i class="face" data-id="${+hero.portrait}"></i>
       <div>Poziom ${+hero.level}<small>${+hero.coins} monet</small></div></div>
       ${bar("Doświadczenie",hero.xp,"#e7b55b",50*(hero.level+1))}${bar("Zdrowie",hero.health,"#c75249")}${bar("Energia",energyNow(hero,Date.now()+offset),"#54baca")}
-      <small>Punkty do rozdania: ${hero.points||0} · +3 za poziom</small><div class="stats">`+[
-        ["Siła",hero.strength,"Ataki wręcz"],["Zręczność",hero.dexterity,"Celność i uniki"],
-        ["Inteligencja",hero.intelligence,"Moc zaklęć"],["Wytrzymałość",hero.endurance,"Odporność"]
+      <small>Atak ${power(hero)[0]} · Obrona ${power(hero)[1]} · Wygrane ${hero.wins||0}</small><small>Punkty do rozdania: ${hero.points||0} · +3 za poziom</small><div class="stats">`+[
+        ["Siła",hero.strength,"Atak +1 za pkt"],["Zręczność",hero.dexterity,"Atak +1 co 2 pkt"],
+        ["Inteligencja",hero.intelligence,"Atak +1 co 2 pkt"],["Wytrzymałość",hero.endurance,"Obrona +1 co 2 pkt"]
       ].map(([label,n,desc],i)=>`<div>${label} <b>${+n}</b><small>${desc}</small>${hero.points?btn("act_"+(11+i),"+1","plus"):""}</div>`).join("")+"</div>"+loadout()+btn("bag","Plecak"));
   }
 };
@@ -168,6 +167,7 @@ dialog.addEventListener("click",e=>{
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   if(!action)return;
+  if(action.startsWith("foe_"))return encounter(+action.slice(4));
   if(action.startsWith("act_"))return perform(+action.slice(4));
   if(action.startsWith("job_"))return board(Number(action.slice(4)));
   if(places[action]){
@@ -241,7 +241,7 @@ async function perform(code){
       const result=await orders(guest,code);
       if(!valid())return;
       town(result);
-      if(code<20)actions.hero();else if(code<30)inventory();else shop(code%10);
+      if(code<20)actions.hero();else if(code<30)inventory();else if(code<40)shop(code%10);else if(code===45)hunt();else recap(code%10,before);
     });
   }finally{pending=false}
 }
@@ -271,4 +271,38 @@ function shop(bought){
   }).join("");
   modal("Targowisko",`<strong>Sakwa · ${+hero.coins} monet</strong>`+
    (bought?`<small>Kupiono · ${items[bought][0]}</small>`:"<small>Wybierz cenę, aby kupić przedmiot.</small>")+stock+btn("bag","Otwórz plecak"));
+}
+function beast(id){
+  return `<i class="face beast" data-id="${id-1}"></i>`;
+}
+function hunt(){
+  const energy=energyNow(hero,Date.now()+offset);
+  modal("Łowy",`<strong>${+hero.health} HP · ${energy} energii · Wygrane: ${hero.wins||0}</strong>`+
+    enemies.slice(1).map(([name,hp,attack],i)=>{
+      const locked=hero.level<i+1;
+      return `<button class="plate foe" data-action="foe_${i+1}" ${locked?"disabled":""}>${beast(i+1)}<div>${name}
+        <small>${locked?"Od poziomu "+(i+1):hp+" HP · Atak "+attack+" · Koszt "+(i+2)+" ⚡"}</small></div></button>`;
+    }).join("")+(hero.health<100&&energy?btn("act_45","Odpocznij · +25 HP za 1 ⚡"):"")+btn("bag","Plecak"));
+}
+function encounter(id){
+  const [name,hp,atk,xp,coins]=enemies[id];
+  const [damage,def]=power(hero);
+  const hit=Math.max(1,atk-def);
+  const loss=(Math.ceil(hp/damage)-1)*hit;
+  const ready=hero.health>0&&energyNow(hero,Date.now()+offset)>id;
+  modal(name,beast(id)+`<p>${hp} HP · Atak ${atk}</p>
+   <strong>+${xp} EXP · +${coins} monet</strong>
+   <p>Uderzasz pierwszy. Zadajesz ${damage} obrażeń i otrzymujesz ${hit} za kontratak.</p>
+   <small>${hero.health<=loss?"Grozi Ci porażka. Zmień sprzęt lub uzupełnij zdrowie.":"Przewidywana utrata zdrowia: "+loss+" HP"}</small>`+
+   (ready?btn("act_"+(40+id),"Walcz · "+(id+1)+" ⚡","primary"):"<small>Uzupełnij zdrowie lub energię.</small>")+btn("battle","Wróć na łowy"));
+}
+function recap(id,before){
+  const [name,hp,,xp,coins]=enemies[id];
+  const {rounds,damage,hit,victory}=hero;
+  const log=Array.from({length:rounds},(_,i)=>
+   `<small>Runda ${i+1} · Cios ${Math.min(damage,hp-i*damage)}${i===rounds-1&&victory?" · Koniec walki":" · Kontra "+hit}</small>`).join("");
+  modal(victory?"Zwycięstwo!":"Porażka",beast(id)+`<p>${name} · Rundy: ${rounds}</p>`+
+    (victory?`<strong>+${xp} EXP · +${coins} monet</strong>`:"<p>Odpocznij lub wypij miksturę.</p>")+
+    levelUp(before)+`<p>Zdrowie po walce: ${hero.health}/100</p><details><summary>Przebieg walki</summary>${log}</details>`+
+    (before<hero.level?btn("hero","Rozdaj punkty"):"")+btn("battle","Wróć na łowy","primary"));
 }

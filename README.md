@@ -1,4 +1,4 @@
-# Calion Online v0.0.6
+# Calion Online v0.0.7
 
 [Otwórz grę](https://the-rozu.github.io/Calion-Online/)
 
@@ -8,4 +8,4 @@ GitHub Pages korzysta z katalogu głównego gałęzi dev-mode.
 Gra rozpoznaje sesję strony Calion na wspólnym hoście w tej samej przeglądarce.
 Postać konta zapisuje się w Supabase. Schemat z schema.sql jest już wdrożony.
 Gość korzysta z niezależnego zapisu lokalnego. Po wejściu do miasta można otworzyć kartę postaci,
-zwiedzić punkty na mapie i zmienić widoczność etykiet. Zlecenia działają w czasie rzeczywistym. Walka jest w planach.
+zwiedzić punkty na mapie i zmienić widoczność etykiet. Zlecenia działają w czasie rzeczywistym. Łowy rozstrzygają walkę automatycznie. Po awansie rozdaj punkty na karcie postaci.

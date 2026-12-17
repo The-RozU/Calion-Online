@@ -86,6 +86,7 @@ export async function orders(guest,choice=0){
   h.weapon??=0;
   h.armor??=0;
   const idx=choice%10;
+  let report={};
   const job=jobs[h.task_id];
   if(choice===-1){
     if(!job||Date.parse(h.ready_at)>now) throw Error("Brak nagrody do odebrania.");
@@ -108,6 +109,12 @@ export async function orders(guest,choice=0){
     if(h.coins<prices[idx]||h.level<limits[idx]||h.gear.includes(idx))throw Error("Nie możesz kupić tego przedmiotu.");
     h.coins-=prices[idx];
     if(idx===7)h.potions++;else h.gear.push(idx);
+  }else if(choice>=41&&choice<=44){
+    report=duel(h,idx);
+  }else if(choice===45){
+    if(h.health>=100||!h.energy)throw Error("Nie możesz teraz odpocząć.");
+    h.energy--;
+    h.health=Math.min(100,h.health+25);
   }else if(choice){
     const next=jobs[choice];
     if(job||h.energy<next.cost) throw Error("Odśwież tablicę zleceń.");
@@ -123,7 +130,33 @@ export async function orders(guest,choice=0){
     h.health=100;
   }
   localStorage.setItem(guestKey,JSON.stringify(h));
-  return h;
+  return {...h,...report};
 }
 export const prices=[0,10,35,110,10,40,120,6];
 export const limits=[0,1,1,3,1,2,3,1];
+export const enemies=[null,
+ ["Szczur portowy",35,6,12,5],
+ ["Wilk z Orklagu",68,10,24,11],
+ ["Gobliński łupieżca",110,15,40,19],
+ ["Warg z północy",160,19,65,30]
+];
+export function power(h){
+  return [h.strength+Math.floor(h.dexterity/2)+Math.floor(h.intelligence/2)+[0,2,5,10][h.weapon||0],
+    Math.floor(h.endurance/2)+Math.max(0,(h.armor||0)-3)];
+}
+function duel(h,id){
+  const [,hp,attack,xp,coins]=enemies[id];
+  if(h.level<id||h.energy<id+1||h.health<1)throw Error("Nie możesz teraz walczyć.");
+  h.energy-=id+1;
+  const [damage,defense]=power(h);
+  const hit=Math.max(1,attack-defense),turns=Math.ceil(hp/damage);
+  const rounds=Math.min(turns,Math.ceil(h.health/hit));
+  h.health=Math.max(0,h.health-(turns-1)*hit);
+  const victory=h.health>0;
+  if(victory){
+    h.wins=(h.wins||0)+1;
+    h.xp+=xp;
+    h.coins+=coins;
+  }
+  return {hit,damage,rounds,victory};
+}
