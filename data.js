@@ -7,12 +7,12 @@ const heroes = "/rest/v1/calion_online_heroes";
 export function session(){
   try {return JSON.parse(localStorage.getItem(sessionKey))} catch {return null}
 }
-async function request(path, data, token){
+async function request(path, data, token, method){
   const headers = {apikey:key,"Content-Type":"application/json"};
   if(token) headers.Authorization = "Bearer "+token;
   if(path===heroes && data) headers.Prefer = "return=representation";
   const result = await fetch(base+path, {
-    method:data?"POST":"GET", headers, body:JSON.stringify(data),
+    method:method||(data?"POST":"GET"), headers, body:JSON.stringify(data),
     cache:"no-store", signal:AbortSignal.timeout(12000)
   });
   const body = await result.json().catch(()=>null);
@@ -38,7 +38,7 @@ async function token(){
   return next.access_token;
 }
 export async function login(data,signup){
-  const response=await request("/auth/v1/"+(signup?"signup":"token?grant_type=password"),data);
+  const response=await request("/auth/v1/"+(signup?"signup"+redirect:"token?grant_type=password"),data);
   if(!response?.access_token) return false;
   save(response);
   return true;
@@ -173,4 +173,20 @@ export function ranking(page_no){
 }
 export async function duelLog(rival=null){
   return request("/rest/v1/rpc/calion_arena",{rival},await token());
+}
+
+const redirect="?redirect_to="+encodeURIComponent("https://the-rozu.github.io/Calion-Online/");
+export const sendReset=email=>request("/auth/v1/recover"+redirect,{email});
+export const recoveryUser=access=>request("/auth/v1/user",undefined,access);
+export async function verifyMail(raw){
+  const u=new URL(raw);
+  const hash=u.searchParams.get("token");
+  if(u.origin!==base||u.pathname!=="/auth/v1/verify"||!hash||u.searchParams.get("type")!=="recovery")
+    throw Error("Użyj oryginalnego odnośnika z maila o zmianie hasła.");
+  return request("/auth/v1/verify",{type:"recovery",token_hash:hash});
+}
+export async function changePassword(access,password){
+  await request("/auth/v1/user",{password},access,"PUT");
+  localStorage.removeItem(sessionKey);
+  await request("/auth/v1/logout?scope=local",{},access).catch(()=>{});
 }

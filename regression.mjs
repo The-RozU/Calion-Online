@@ -1,7 +1,7 @@
 import {character,orders,power} from './data.js';
 import assert from 'node:assert/strict';
 const m=new Map();let now=Date.now();Date.now=()=>now;
-global.localStorage={getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)};
+global.localStorage={removeItem:k=>m.delete(k),getItem:k=>m.get(k),setItem:(k,v)=>m.set(k,v)};
 const go=c=>orders(true,c);
 await character(true,{name:"Test",portrait:1});
 await go(1);await assert.rejects(go(-1));await assert.rejects(go(42));
@@ -21,3 +21,21 @@ console.log("PASS")
 assert.equal((await go(51)).honors[0],1);
 await assert.rejects(go(51));
 console.log('PASS rewards')
+import {sendReset,verifyMail,changePassword} from './data.js';
+const calls=[];
+global.fetch=async (url,options)=>{
+  calls.push({url,options});
+  return Response.json({access_token:"test-only",user:{email:"demo@example.invalid"}});
+};
+await sendReset("demo@example.invalid");
+const target=new URL(calls[0].url);
+assert.equal(target.searchParams.get("redirect_to"),"https://the-rozu.github.io/Calion-Online/");
+await assert.rejects(verifyMail("https://example.invalid/auth/v1/verify?token=demo&type=recovery"));
+await assert.rejects(verifyMail("http://localhost:3000/#error=access_denied"));
+assert.equal(calls.length,1);
+const result=await verifyMail(target.origin+"/auth/v1/verify?token=demo&type=recovery");
+assert.deepEqual(JSON.parse(calls[1].options.body),{type:"recovery",token_hash:"demo"});
+await changePassword(result.access_token,"dummy-test");
+assert.equal(calls[2].options.method,"PUT");
+assert.equal(calls[2].options.headers.Authorization,"Bearer test-only");
+console.log("PASS reset (mock)");

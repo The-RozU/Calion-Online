@@ -1,4 +1,4 @@
-# Calion Online v0.0.12
+# Calion Online v0.0.13
 
 [Otwórz grę](https://the-rozu.github.io/Calion-Online/)
 

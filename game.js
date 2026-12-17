@@ -1,4 +1,4 @@
-import {duelLog,ranking,goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=12";
+import {sendReset,verifyMail,changePassword,recoveryUser,duelLog,ranking,goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=13";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -66,7 +66,7 @@ function auth(signup=false){
     <label>Hasło<input required type="password" minlength="6" name="password" autocomplete="${signup?"new":"current"}-password"></label>
     ${signup?'<label>Powtórz hasło<input type="password" name="repeat" required autocomplete="new-password"></label>':""}
     <button class="primary">${signup?"Utwórz konto":"Zaloguj się"}</button></form>
-    ${signup?btn("login","Mam już konto"):btn("signup","Załóż konto")+'<a href="https://the-rozu.github.io/Calion/">Odzyskaj hasło na stronie Calionu ↗</a>'}`);
+    ${signup?btn("login","Mam już konto"):btn("signup","Załóż konto")+btn("forgot","Nie pamiętam hasła","text")}`);
   $("#auth").onsubmit=e=>{
     e.preventDefault();
     const {email,password,repeat}=Object.fromEntries(new FormData(e.target));
@@ -127,7 +127,7 @@ function creator(){
 }
 const places={
 
-  news:["Kronika zmian","0.0.12 · Pięciu rywali sterowanych przez grę</p><p>0.0.11 · Arena PvP, trening i historia walk</p><p>0.0.10 · Ranking i publiczne profile</p><p>0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.13 · Odzyskiwanie hasła w grze</p><p>0.0.12 · Pięciu rywali sterowanych przez grę</p><p>0.0.11 · Arena PvP, trening i historia walk</p><p>0.0.10 · Ranking i publiczne profile</p><p>0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
   arena:()=>arena(),history:()=>arenaRequest(),challenge:()=>arenaRequest(selected),
@@ -408,3 +408,78 @@ function resolveDuel(name){
       (log||"<p>Nie masz jeszcze pojedynków.</p>")+btn("arena","Wróć na arenę"));
   });
 }
+
+const invalidLink="Link jest nieważny, wykorzystany lub wygasł. Poproś o nowy.";
+function forgot(message=""){
+  modal("Odzyskaj hasło",`<form id="reset-mail">
+    <label>E-mail konta Calionu<input required type="email" autocomplete="email"></label>
+    <button class="primary">Wyślij link</button></form>
+    ${btn("useMail","Mam już link z maila")}${btn("login","Wróć do logowania","text")}`);
+  status.textContent=message;
+  $("#reset-mail").onsubmit=e=>{
+    e.preventDefault();
+    const email=$("#reset-mail input").value.trim();
+    run(async valid=>{
+      await sendReset(email);
+      if(valid())useMail("Jeśli konto istnieje, sprawdź pocztę i spam.");
+    });
+  };
+}
+function useMail(note=""){
+  modal("Link z maila",`<p>${note}</p><p>W najnowszym mailu skopiuj adres odnośnika do resetu bez otwierania go. Wklej go tylko tutaj. Nie wysyłaj go innym osobom.</p>
+    <form id="verify-mail"><label>Link z wiadomości<input required type="password" autocomplete="off"></label>
+    <button class="primary">Sprawdź link</button></form>${btn("forgot","Poproś o nowy link","text")}`);
+  $("#verify-mail").onsubmit=e=>{
+    e.preventDefault();
+    const raw=$("#verify-mail input").value.trim();
+    e.target.reset();
+    run(async valid=>{
+      try{
+        const proof=await verifyMail(raw);
+        if(valid())resetPassword(proof.access_token,proof.user);
+      }catch(err){
+        if(valid())status.textContent=err.name==="TimeoutError"?"Przekroczono czas połączenia.":invalidLink;
+      }
+    });
+  };
+}
+function resetPassword(access,user){
+  if(!access||!user?.email)return forgot(invalidLink);
+  modal("Nowe hasło",`<small id="reset-account"></small><form id="set-pass">
+    <label>Nowe hasło<input type="password" minlength="6" required autocomplete="new-password"></label>
+    <label>Powtórz hasło<input type="password" minlength="6" required autocomplete="new-password"></label>
+    <button class="primary">Zmień hasło</button></form>${btn("forgot","Poproś o nowy link","text")}`);
+  $("#reset-account").textContent="Konto: "+user.email;
+  $("#set-pass").onsubmit=e=>{
+    e.preventDefault();
+    const [password,again]=e.target.querySelectorAll("input");
+    if(password.value!==again.value){status.textContent="Hasła nie są identyczne.";return}
+    run(async valid=>{
+      try{await changePassword(access,password.value)}
+      catch{if(valid())status.textContent="Nie udało się zmienić hasła. Wybierz inne hasło lub poproś o nowy link.";return}
+      if(valid()){home();auth();status.textContent="Hasło zmienione. Zaloguj się nowym hasłem."}
+    });
+  };
+}
+actions.forgot=()=>forgot();
+actions.useMail=()=>useMail();
+function handleEmail(){
+  const p=new URLSearchParams(location.hash.slice(1));
+  if(!p.has("access_token")&&!p.has("error"))return;
+  history.replaceState(null,"",location.pathname+location.search);
+  if(p.has("error"))return forgot(invalidLink);
+  if(p.get("type")==="signup"){auth();status.textContent="Zaloguj się po potwierdzeniu adresu.";return}
+  if(p.get("type")!=="recovery")return;
+  const access=p.get("access_token");
+  if(!access)return forgot(invalidLink);
+  modal("Sprawdzam link",btn("forgot","Nowy link"));
+  run(async valid=>{
+    try{
+      const user=await recoveryUser(access);
+      if(valid())resetPassword(access,user);
+    }catch{if(valid())forgot(invalidLink)}
+  });
+}
+dialog.addEventListener("close",()=>{if(!dialog.open&&$("#set-pass"))body.replaceChildren()});
+window.addEventListener("hashchange",handleEmail);
+handleEmail();
