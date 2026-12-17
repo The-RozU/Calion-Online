@@ -134,3 +134,46 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function public.calion_ranking(integer) from public;
 grant execute on function public.calion_ranking(integer) to anon,authenticated;
+
+create table public.calion_duels(
+ challenger uuid not null references public.calion_online_heroes(owner_id) on delete cascade,
+ opponent uuid not null references public.calion_online_heroes(owner_id) on delete cascade,
+ fought date not null default (now() at time zone 'Europe/Warsaw')::date,
+ happened timestamptz not null default now(),
+ outcome smallint not null check (outcome between -1 and 1),
+ primary key(challenger,opponent,fought),
+ check(challenger<>opponent)
+);
+alter table public.calion_duels enable row level security;
+revoke all on public.calion_duels from public,anon,authenticated;
+
+create function public.calion_arena(rival text default null)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ a public.calion_online_heroes;
+ b public.calion_online_heroes;
+ attack_a int;
+ attack_b int;
+ result int;
+ history jsonb;
+begin
+ select * into strict a from public.calion_online_heroes where owner_id=auth.uid();
+ if rival is not null then
+   select * into strict b from public.calion_online_heroes where name=rival;
+   if a.owner_id=b.owner_id then raise exception 'self'; end if;
+   attack_a:=greatest(1,a.strength+a.dexterity/2+a.intelligence/2+(array[0,2,5,10])[a.weapon+1]-b.endurance/2-greatest(0,b.armor-3));
+   attack_b:=greatest(1,b.strength+b.dexterity/2+b.intelligence/2+(array[0,2,5,10])[b.weapon+1]-a.endurance/2-greatest(0,a.armor-3));
+   result:=sign(ceil(100.0/attack_b)-ceil(100.0/attack_a));
+   insert into public.calion_duels(challenger,opponent,outcome) values(a.owner_id,b.owner_id,result)
+    on conflict do nothing;
+   if not found then return jsonb_build_object('repeat',true); end if;
+ end if;
+ select coalesce(jsonb_agg(row_to_json(log) order by log.happened desc),'[]'::jsonb) into history
+ from (select d.happened,h.name,case when d.challenger=a.owner_id then d.outcome else -d.outcome end as score,
+   d.challenger=a.owner_id as initiated
+   from public.calion_duels d join public.calion_online_heroes h on h.owner_id=case when d.challenger=a.owner_id then d.opponent else d.challenger end
+   where a.owner_id in (d.challenger,d.opponent) order by d.happened desc limit 10) log;
+ return jsonb_build_object('score',result,'history',history);
+end $$;
+revoke all on function public.calion_arena(text) from public,anon;
+grant execute on function public.calion_arena(text) to authenticated;

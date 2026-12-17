@@ -1,4 +1,4 @@
-import {ranking,goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=10";
+import {duelLog,ranking,goals,enemies,power,prices,limits,session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=11";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -127,9 +127,10 @@ function creator(){
 }
 const places={
 
-  news:["Kronika zmian","0.0.10 · Ranking i publiczne profile</p><p>0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.11 · Arena PvP, trening i historia walk</p><p>0.0.10 · Ranking i publiczne profile</p><p>0.0.9 · Nagrody za łowy w porcie i zamku</p><p>0.0.8 · Zapis obrażeń i leczenia</p><p>0.0.7 · Łowy, raporty walk i odpoczynek</p><p>0.0.6 · Targowisko i zakupy za monety</p><p>0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
+  arena:()=>arena(),history:()=>arenaRequest(),challenge:()=>arenaRequest(selected),
   ranks:()=>ranks(0),prev:()=>ranks(page-1),next:()=>ranks(page+1),backlist:()=>showRanks(),
   port:()=>bounties(1),castle:()=>bounties(2),guild:()=>board(),bag:()=>inventory(),shop:()=>shop(),battle:()=>hunt(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
@@ -148,6 +149,7 @@ const actions={
     modal("Calion",[
       ["close","Miasto","world"],["hero","Postać","hero"],["bag","Plecak","bag"],
       ["guild","Zlecenia","news"],["battle","Walka","swords"],["shop","Sklep","shop"],
+      ["arena","Arena","swords"],
       ["ranks","Ranking","hero"],
       ["port","Port","world"],["castle","Zamek","hero"],["settings","Ustawienia","settings"],
       ["home","Ekran startowy","menu"]
@@ -171,6 +173,7 @@ dialog.addEventListener("click",e=>{
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   if(!action)return;
+  if(action.startsWith("spar_"))return spar(+action.slice(5));
   if(action.startsWith("player_"))return profile(+action.slice(7));
   if(action.startsWith("foe_"))return encounter(+action.slice(4));
   if(action.startsWith("act_"))return perform(+action.slice(4));
@@ -282,7 +285,7 @@ function beast(id){
 }
 function hunt(){
   const energy=energyNow(hero,Date.now()+offset);
-  modal("Łowy",`<strong>${+hero.health} HP · ${energy} energii · Wygrane: ${hero.wins||0}</strong>`+
+  modal("Łowy",btn("arena","Arena i trening")+`<strong>${+hero.health} HP · ${energy} energii · Wygrane: ${hero.wins||0}</strong>`+
     enemies.slice(1).map(([name,hp,attack],i)=>{
       const locked=hero.level<i+1;
       return `<button class="plate foe" data-action="foe_${i+1}" ${locked?"disabled":""}>${beast(i+1)}<div>${name}
@@ -358,9 +361,50 @@ function showRanks(){
     (guest&&hero?"<small>Do rankingu trafiają tylko postacie z kontem.</small>":""));
 }
 function profile(i){
-  const p=standings[i];
+  const p=standings[i];selected=p.name;
   modal(p.name,`<i class="face preview" data-id="${p.portrait}"></i>
     <strong>Miejsce ${p.place} · Poziom ${p.level}</strong>
     <p>${p.xp} / ${50*(p.level+1)} EXP · Wygrane łowy: ${p.wins}</p>`+
-    loadout(p)+btn("backlist","Wróć do rankingu"));
+    loadout(p)+(hero&&!guest&&p.name!==hero.name?btn("challenge","Pojedynek na arenie","primary"):"")+btn("backlist","Wróć do rankingu"));
+}
+
+let selected;
+const verdict=score=>score>0?"Zwycięstwo":score<0?"Porażka":"Remis";
+const sparring=[["Rekrut",0,8,1],["Strażniczka",1,13,3],["Weteran",2,18,6]];
+function arena(){
+  modal("Arena",`<small>Trening · bez kosztu i nagród</small>`+
+    sparring.map(([name,face,atk,def],i)=>btn("spar_"+i,
+      `<i class="face" data-id="${face}"></i><span>${name}<small>Atak ${atk} · Obrona ${def}</small></span>`,"plate foe")).join("")+
+      "<small>Obaj walczący startują ze 100 HP i uderzają równocześnie. Zdrowie i energia postaci pozostają bez zmian.</small>"+
+      (guest?"<p>Zaloguj się, aby wyzwać gracza z rankingu.</p>":btn("ranks","Wybierz gracza","primary")+btn("history","Ostatnie pojedynki")));
+}
+function spar(i){
+  const [name,face,atk,def]=sparring[i];
+  const [attack,defense]=power(hero);
+  const out=Math.max(1,attack-def),inc=Math.max(1,atk-defense);
+  const turns=Math.ceil(100/Math.max(out,inc));
+  modal(verdict(Math.ceil(100/inc)-Math.ceil(100/out)),
+    `<i class="face preview" data-id="${face}"></i><strong>${name} · Rundy: ${turns}</strong>
+    <p>Twoje obrażenia na rundę: ${out}<br>Obrażenia rywala: ${inc}</p>
+    <div class="slots"><small>Ty<b>${Math.max(0,100-turns*inc)} HP</b></small><small>${name}<b>${Math.max(0,100-turns*out)} HP</b></small></div>`+
+    btn("arena","Wróć na arenę")+btn("bag","Zmień ekwipunek"));
+}
+function arenaRequest(rival){
+  if(rival){
+    modal("Wyzwanie","<strong>"+escaped(rival)+"</strong><p>Walka automatyczna bez utraty zdrowia, energii i monet. Wynik zobaczycie oboje. Tego samego gracza możesz wyzwać raz dziennie do północy czasu polskiego.</p>"+btn("confirmDuel","Walcz","primary")+btn("backlist","Anuluj"));
+    return;
+  }
+  resolveDuel(null);
+}
+actions.confirmDuel=()=>resolveDuel(selected);
+function resolveDuel(name){
+  modal("Arena",btn("arena","Wróć na arenę"));
+  run(async valid=>{
+    const report=await duelLog(name);
+    if(!valid())return;
+    if(report.repeat){status.textContent="Dziś już wyzwano tego gracza. Spróbuj jutro.";return}
+    const log=report.history.map(x=>`<div class="row"><small>${x.initiated?"Wyzwanie":"Obrona"} · ${escaped(x.name)}<br>${new Date(x.happened).toLocaleString("pl-PL",{timeZone:"Europe/Warsaw",dateStyle:"short",timeStyle:"short"})}</small><b>${verdict(x.score)}</b></div>`).join("");
+    modal(name?verdict(report.score):"Historia areny",(name?"<strong>Rywal · "+escaped(name)+"</strong>":"")+
+      (log||"<p>Nie masz jeszcze pojedynków.</p>")+btn("arena","Wróć na arenę"));
+  });
 }
