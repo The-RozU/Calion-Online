@@ -110,3 +110,8 @@ progress{width:100%;display:block;height:13px}
 .stats small{margin-top:5px}
 @media(max-width:600px){.identity{max-width:calc(100% - 110px)}}
 @media(max-height:500px){.identity{max-width:calc(100% - 310px)}}
+.order{display:grid;justify-content:start;text-align:left;gap:4px;padding:14px}
+.order span,#countdown,#body strong{color:var(--gold)}
+.timer{position:absolute;bottom:calc(max(18px,4dvh) + 99px);left:50%;transform:translateX(-50%);white-space:nowrap;color:var(--gold)}
+@media(max-height:500px){.timer{bottom:76px;left:25%}}
+@media(min-height:501px) and (max-height:680px){.pins button:nth-child(4){top:60%}}

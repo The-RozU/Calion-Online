@@ -1,4 +1,4 @@
-import {session,sessionKey,login,logout,character} from "./data.js";
+import {session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=3";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -39,6 +39,8 @@ function home(){
 }
 function town(data){
   hero=data;
+  offset=(data.server_ms||Date.now())-Date.now();
+  tick();
   dialog.close();
   document.body.classList.add("play");
   $("#start").hidden=true;
@@ -89,7 +91,8 @@ function enter(asGuest){
   if(!guest&&!session()) return auth();
   modal("Brama miasta",btn(asGuest?"guest":"enter","Spróbuj ponownie")+(asGuest?"":btn("login","Zaloguj się ponownie","text")));
   run(async valid=>{
-    const data=await character(guest);
+    let data=await character(guest);
+    if(data)data=await orders(guest);
     if(valid()) data?town(data):creator();
   });
 }
@@ -119,15 +122,15 @@ function creator(){
   };
 }
 const places={
-  guild:["Gildia Poszukiwaczy","Na tablicy nie ma jeszcze zleceń. Tu pojawią się zadania za monety i doświadczenie."],
   shop:["Targowisko","Stragany są jeszcze zamknięte. Tu kupisz zapasy na wyprawę."],
   port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
   battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
   bag:["Plecak","Twój plecak jest pusty."],
-  news:["Kronika zmian","0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+  news:["Kronika zmian","0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
+  guild:()=>board(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
   login:()=>auth(),signup:()=>auth(true),
   account:()=>session()?modal("Konto Calionu",btn("enter","Wejdź do gry","primary")+btn("logout","Wyloguj z Calionu")):auth(),
@@ -153,7 +156,7 @@ const actions={
     const bar=(label,value,color)=>`<label class="meter">${label}<b>${+value} / 100</b><progress value="${+value}" max="100" style="accent-color:${color}"></progress></label>`;
     modal(hero.name,`<div class="summary"><i class="face" data-id="${+hero.portrait}"></i>
       <div>Poziom ${+hero.level}<small>${+hero.coins} monet</small></div></div>
-      ${bar("Doświadczenie",hero.xp,"#e7b55b")}${bar("Zdrowie",hero.health,"#c75249")}${bar("Energia",hero.energy,"#54baca")}
+      ${bar("Doświadczenie",hero.xp,"#e7b55b")}${bar("Zdrowie",hero.health,"#c75249")}${bar("Energia",energyNow(hero,Date.now()+offset),"#54baca")}
       <div class="stats">`+[
         ["Siła",hero.strength,"Ataki wręcz"],["Zręczność",hero.dexterity,"Celność i uniki"],
         ["Inteligencja",hero.intelligence,"Moc zaklęć"],["Wytrzymałość",hero.endurance,"Odporność"]
@@ -166,13 +169,61 @@ dialog.addEventListener("click",e=>{
 document.addEventListener("click",e=>{
   const action=e.target.closest("[data-action]")?.dataset.action;
   if(!action)return;
+  if(action.startsWith("job_"))return board(Number(action.slice(4)));
   if(places[action]){
     const [title,text]=places[action];
     modal(title,"<p>"+text+"</p>"+btn("close",hero?"Wróć do miasta":"Zamknij"));
   }else actions[action]();
 });
 window.addEventListener("storage",e=>{
+  if(guest&&hero&&e.key==="calion-online:guest:v1"&&e.newValue)town(JSON.parse(e.newValue));
   if(e.key===sessionKey||e.key===null)home();
 });
 try{document.body.classList.toggle("compact",localStorage.getItem("calion-online:pins")==="false")}catch{}
 home();
+
+let offset=0;
+function tick(){
+  if(!hero)return;
+  const now=Date.now()+offset;
+  const energy=energyNow(hero,now);
+  const el=$("#energy");
+  if(el.lastChild.textContent!==String(energy)){
+    el.lastChild.textContent=energy;
+    el.title="Energia "+energy;
+    el.setAttribute("aria-label",el.title);
+  }
+  const timer=$(".timer");
+  timer.hidden=!hero.task_id;
+  if(!hero.task_id)return;
+  const left=Math.max(0,Math.ceil((Date.parse(hero.ready_at)-now)/1000));
+  const clock=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  timer.textContent=left?"Zlecenie · "+clock:"Odbierz nagrodę";
+  if($("#countdown")){
+    $("#countdown").textContent=left?"Pozostało "+clock:"Zlecenie ukończone!";
+    $("#claim").hidden=!!left;
+  }
+}
+setInterval(tick,1000);
+function board(choice=0){
+  const reward=jobs[hero.task_id];
+  modal("Tablica zleceń",btn("guild","Odśwież tablicę"));
+  run(async valid=>{
+    const data=await orders(guest,choice);
+    if(!valid())return;
+    town(data);
+    const current=jobs[data.task_id];
+    const gain=j=>`+${j.xp} EXP · +${j.coins} monet`;
+    if(current){
+      modal(current.name,`<p>${gain(current)}</p><strong id="countdown"></strong>
+        <button id="claim" class="primary" data-action="job_-1" hidden>Odbierz nagrodę</button>`+btn("close","Wróć do miasta"));
+      tick();
+      return;
+    }
+    const note=choice===-1&&reward?"<strong>Odebrano · "+gain(reward)+"</strong>":"";
+    modal("Tablica zleceń",note+`<p>Energia ${+data.energy}/100 · +1 co 30 min</p>`+
+      jobs.slice(1).map((j,i)=>`<button class="plate order" data-action="job_${i+1}" ${data.energy<j.cost?"disabled":""}>
+      <b>${j.name}</b><small>${j.min} min · Koszt energii: ${j.cost}</small>
+      <span>${gain(j)}</span></button>`).join("")+"<small>Możesz wykonywać jedno zlecenie naraz. Czas płynie także po zamknięciu gry.</small>");
+  });
+}

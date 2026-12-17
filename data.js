@@ -58,3 +58,42 @@ export async function character(guest,fields){
   if(session()?.access_token!==access) throw Error("Sesja zmieniła się. Wejdź do gry ponownie.");
   return result[0];
 }
+
+export const jobs=[
+  null,
+  {name:"Rozładunek w porcie",min:10,cost:1,xp:15,coins:10},
+  {name:"Patrol targowiska",min:25,cost:2,xp:32,coins:24},
+  {name:"Eskorta karawany",min:45,cost:4,xp:55,coins:45}
+];
+export function energyNow(h,now){
+  const elapsed=now-Date.parse(h.energy_at);
+  return Math.min(100,h.energy+Math.max(0,Math.floor(elapsed/1800000)||0));
+}
+export async function orders(guest,choice=0){
+  if(!guest){
+    const access=await token();
+    const h=await request("/rest/v1/rpc/calion_orders",{choice},access);
+    if(access!==session()?.access_token) throw Error("Sesja zmieniła się.");
+    return h;
+  }
+  const h=JSON.parse(localStorage.getItem(guestKey)),now=Date.now();
+  if(!h.energy_at) h.energy_at=new Date(now).toISOString();
+  const energy=energyNow(h,now);
+  h.energy_at=new Date(energy===100?now:Date.parse(h.energy_at)+(energy-h.energy)*1800000).toISOString();
+  h.energy=energy;
+  const job=jobs[h.task_id];
+  if(choice===-1){
+    if(!job||Date.parse(h.ready_at)>now) throw Error("Brak nagrody do odebrania.");
+    h.coins+=job.coins;
+    h.xp+=job.xp;
+    h.task_id=h.ready_at=null;
+  }else if(choice){
+    const next=jobs[choice];
+    if(job||h.energy<next.cost) throw Error("Odśwież tablicę zleceń.");
+    h.energy-=next.cost;
+    h.task_id=choice;
+    h.ready_at=new Date(now+next.min*60000).toISOString();
+  }
+  localStorage.setItem(guestKey,JSON.stringify(h));
+  return h;
+}

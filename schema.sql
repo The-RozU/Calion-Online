@@ -19,3 +19,39 @@ revoke all on public.calion_online_heroes from public, anon, authenticated;
 grant select, insert(name, portrait) on public.calion_online_heroes to authenticated;
 create policy read_my_hero on public.calion_online_heroes for select to authenticated using ((select auth.uid()) = owner_id);
 create policy create_my_hero on public.calion_online_heroes for insert to authenticated with check ((select auth.uid()) = owner_id);
+
+alter table public.calion_online_heroes
+ add column task_id int, add column ready_at timestamptz,
+ add column energy_at timestamptz not null default now();
+
+create function public.calion_orders(choice int default 0)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+ h public.calion_online_heroes;
+ t timestamptz;
+ ticks int;
+begin
+ select * into strict h from public.calion_online_heroes where owner_id=auth.uid() for update;
+ t:=clock_timestamp();
+ ticks:=floor(extract(epoch from (t-h.energy_at))/1800);
+ h.energy:=least(100,h.energy+ticks);
+ h.energy_at:=case when h.energy=100 then t else h.energy_at+ticks*interval '30 min' end;
+ if choice=-1 then
+   if h.ready_at is null or t<h.ready_at then raise exception 'not_ready'; end if;
+   h.coins:=h.coins+(array[10,24,45])[h.task_id];
+   h.xp:=h.xp+(array[15,32,55])[h.task_id];
+   h.task_id:=null;
+   h.ready_at:=null;
+ elsif choice between 1 and 3 then
+   if h.task_id is not null or h.energy<(array[1,2,4])[choice] then raise exception 'busy_or_tired'; end if;
+   h.task_id:=choice;
+   h.energy:=h.energy-(array[1,2,4])[choice];
+   h.ready_at:=t+(array[10,25,45])[choice]*interval '1 minute';
+ end if;
+ if choice<>0 or ticks>0 then
+   update public.calion_online_heroes set energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
+ end if;
+ return to_jsonb(h)||jsonb_build_object('server_ms',floor(extract(epoch from t)*1000));
+end $$;
+revoke all on function public.calion_orders(int) from public,anon;
+grant execute on function public.calion_orders(int) to authenticated;
