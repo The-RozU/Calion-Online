@@ -1,4 +1,4 @@
-import {session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=4";
+import {session,sessionKey,login,logout,character,jobs,orders,energyNow} from "./data.js?v=5";
 const $=s=>document.querySelector(s);
 const dialog=$("dialog"), body=$("#body"), status=$("#status");
 const icons={
@@ -126,11 +126,11 @@ const places={
   port:["Port","Przy nabrzeżu stoją statki kupieckie. Rejsy poza Calion będą dostępne w kolejnych wersjach."],
   castle:["Zamek","Strażnicy pilnują drogi do zamku. Dziedziniec jest na razie zamknięty."],
   battle:["Walka","Plac treningowy jest w budowie. Tu stoczysz pierwszą walkę."],
-  bag:["Plecak","Twój plecak jest pusty."],
-  news:["Kronika zmian","0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
+
+  news:["Kronika zmian","0.0.5 · Plecak, broń, pancerz i mikstury</p><p>0.0.4 · Awanse i punkty cech</p><p>0.0.3 · Trzy zlecenia, regeneracja energii i nagrody</p><p>0.0.2 · Boczne menu i karta postaci</p><p>Wersja 0.0.1 · Otwarcie bram</p><p>Stwórz postać, wybierz portret i poznaj miasto. Możesz grać na koncie Calionu lub jako gość."]
 };
 const actions={
-  guild:()=>board(),
+  guild:()=>board(),bag:()=>inventory(),
   close:()=>dialog.close(),home,enter:()=>enter(false),guest:()=>enter(true),
   login:()=>auth(),signup:()=>auth(true),
   account:()=>session()?modal("Konto Calionu",btn("enter","Wejdź do gry","primary")+btn("logout","Wyloguj z Calionu")):auth(),
@@ -160,7 +160,7 @@ const actions={
       <small>Punkty do rozdania: ${hero.points||0} · +3 za poziom</small><div class="stats">`+[
         ["Siła",hero.strength,"Ataki wręcz"],["Zręczność",hero.dexterity,"Celność i uniki"],
         ["Inteligencja",hero.intelligence,"Moc zaklęć"],["Wytrzymałość",hero.endurance,"Odporność"]
-      ].map(([label,n,desc],i)=>`<div>${label} <b>${+n}</b><small>${desc}</small>${hero.points?btn("act_"+(11+i),"+1","plus"):""}</div>`).join("")+"</div>"+btn("bag","Plecak"));
+      ].map(([label,n,desc],i)=>`<div>${label} <b>${+n}</b><small>${desc}</small>${hero.points?btn("act_"+(11+i),"+1","plus"):""}</div>`).join("")+"</div>"+loadout()+btn("bag","Plecak"));
   }
 };
 dialog.addEventListener("click",e=>{
@@ -242,7 +242,24 @@ async function perform(code){
       const result=await orders(guest,code);
       if(!valid())return;
       town(result);
-      actions.hero();
+      if(code<20)actions.hero();else inventory();
     });
   }finally{pending=false}
+}
+const items=[null,
+ ["Stary miecz","+2 do ataku"],["Miecz strażnika","+5 do ataku"],["Runiczne ostrze","+10 do ataku"],
+ ["Skórzany kaftan","+1 do obrony"],["Kolczuga","+2 do obrony"],["Zbroja płytowa","+3 do obrony"],
+ ["Mikstura zdrowia","+40 HP"]
+];
+function loadout(){
+  return `<div class="slots"><small>Broń<b>${items[hero.weapon]?.[0]||"Brak"}</b></small><small>Pancerz<b>${items[hero.armor]?.[0]||"Brak"}</b></small></div>`;
+}
+function line(id,label,action){
+  const [name,desc]=items[id];
+  const icon=id===7?"heart":id<4?"swords":"hero";
+  return `<div class="item">${document.querySelector('[data-icon="'+icon+'"] svg').outerHTML}<div>${name}${id===7?" × "+(hero.potions??2):""}<small>${desc}</small></div>${action?btn("act_"+action,label,"trade"):"<small>"+label+"</small>"}</div>`;
+}
+function inventory(){
+  modal("Plecak",loadout()+(hero.gear||[1,4]).map(id=>line(id,[hero.weapon,hero.armor].includes(id)?"Zdejmij":"Załóż",20+id)).join("")+
+    line(7,hero.health===100?"Pełne HP":hero.potions===0?"Brak":"Wypij",hero.health<100&&hero.potions?27:null)+btn("hero","Postać"));
 }

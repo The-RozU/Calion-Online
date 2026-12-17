@@ -116,3 +116,9 @@ progress{width:100%;display:block;height:13px}
 @media(max-height:500px){.timer{bottom:76px;left:25%}}
 @media(min-height:501px) and (max-height:680px){.pins button:nth-child(4){top:60%}}
 .plus{color:var(--gold);width:100%;margin-top:5px;border:1px solid #926b35;background:#153b33}
+.slots,.item{display:flex;align-items:center;gap:10px}
+.slots small{flex:1;background:#100e0d;padding:8px;border:1px solid #876d4359}
+.slots b{display:block;color:var(--gold)}
+.item{border-bottom:1px solid #80653870;text-align:left;padding-bottom:9px}
+.item>:last-child{margin-left:auto}
+.trade{color:var(--gold);background:#173830;border:1px solid #997944;min-width:76px;padding:5px}

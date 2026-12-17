@@ -50,7 +50,7 @@ export async function logout(){
 }
 export async function character(guest,fields){
   if(guest){
-    if(fields) localStorage.setItem(guestKey,JSON.stringify({...fields,level:1,xp:0,coins:50,health:100,energy:100,strength:5,dexterity:5,intelligence:5,endurance:5}));
+    if(fields) localStorage.setItem(guestKey,JSON.stringify({...fields,points:0,gear:[1,4],weapon:0,armor:0,potions:2,wins:0,level:1,xp:0,coins:50,health:100,energy:100,strength:5,dexterity:5,intelligence:5,endurance:5}));
     return JSON.parse(localStorage.getItem(guestKey));
   }
   const access=await token();
@@ -81,6 +81,11 @@ export async function orders(guest,choice=0){
   const energy=energyNow(h,now);
   h.energy_at=new Date(energy===100?now:Date.parse(h.energy_at)+(energy-h.energy)*1800000).toISOString();
   h.energy=energy;
+  h.gear??=[1,4];
+  h.potions??=2;
+  h.weapon??=0;
+  h.armor??=0;
+  const idx=choice%10;
   const job=jobs[h.task_id];
   if(choice===-1){
     if(!job||Date.parse(h.ready_at)>now) throw Error("Brak nagrody do odebrania.");
@@ -91,6 +96,14 @@ export async function orders(guest,choice=0){
     if(!h.points)throw Error("Brak punktów.");
     h.points--;
     h[["strength","dexterity","intelligence","endurance"][choice-11]]++;
+  }else if(choice>=21&&choice<=26){
+    if(!h.gear.includes(idx))throw Error("Brak przedmiotu.");
+    const slot=idx<4?"weapon":"armor";
+    h[slot]=h[slot]===idx?0:idx;
+  }else if(choice===27){
+    if(!h.potions||h.health>=100)throw Error("Nie możesz użyć mikstury.");
+    h.potions--;
+    h.health=Math.min(100,h.health+40);
   }else if(choice){
     const next=jobs[choice];
     if(job||h.energy<next.cost) throw Error("Odśwież tablicę zleceń.");

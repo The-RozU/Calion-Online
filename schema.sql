@@ -25,6 +25,7 @@ alter table public.calion_online_heroes
  add column energy_at timestamptz not null default now();
 
 alter table public.calion_online_heroes add column points int not null default 0;
+alter table public.calion_online_heroes add column gear int[] not null default '{1,4}', add column weapon int not null default 0, add column armor int not null default 0, add column potions int not null default 2;
 create or replace function public.calion_orders(choice int default 0)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -66,6 +67,14 @@ begin
     when 3 then h.intelligence:=h.intelligence+1;
     when 4 then h.endurance:=h.endurance+1;
    end case;
+ elsif choice between 21 and 26 then
+   if not (idx=any(h.gear)) then raise exception 'missing'; end if;
+   if idx<4 then h.weapon:=case when h.weapon=idx then 0 else idx end;
+   else h.armor:=case when h.armor=idx then 0 else idx end; end if;
+ elsif choice=27 then
+   if h.health>=100 or h.potions<1 then raise exception 'no_heal'; end if;
+   h.health:=least(100,h.health+40);
+   h.potions:=h.potions-1;
  end if;
  while h.xp>=50*(h.level+1) loop
    h.xp:=h.xp-50*(h.level+1);
@@ -75,7 +84,7 @@ begin
    ticks:=1;
  end loop;
  if choice<>0 or ticks>0 then
-   update public.calion_online_heroes set points=h.points,level=h.level,strength=h.strength,dexterity=h.dexterity,intelligence=h.intelligence,endurance=h.endurance,energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
+   update public.calion_online_heroes set points=h.points,level=h.level,strength=h.strength,dexterity=h.dexterity,intelligence=h.intelligence,endurance=h.endurance,gear=h.gear,weapon=h.weapon,armor=h.armor,potions=h.potions,energy=h.energy,energy_at=h.energy_at,coins=h.coins,xp=h.xp,task_id=h.task_id,ready_at=h.ready_at where owner_id=h.owner_id;
  end if;
  return to_jsonb(h)||report||jsonb_build_object('server_ms',floor(extract(epoch from t)*1000));
 end $$;
